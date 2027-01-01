@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Asisten Anime</title>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#27234f;--sky:#a9d8ff;--dusk:#d9c8ff;--paper:#fff;--coral:#e8446d;--lemon:#ffdf5d}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"M PLUS Rounded 1c",system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+#app{height:100vh;height:100dvh;max-width:560px;margin:auto;display:flex;flex-direction:column}
+#stage{position:relative;height:42%;flex:none;overflow:hidden;background:linear-gradient(var(--sky),var(--dusk));touch-action:none}
+#stage canvas{display:block}
+#status{position:absolute;left:12px;right:70px;top:calc(12px + env(safe-area-inset-top));font-size:12px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:2px solid var(--ink);background:var(--paper);border-radius:99px;padding:6px 14px;font-weight:700}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+#gear{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top))}
+#chat{flex:1;min-height:0;overflow-y:auto;padding:22px 12px 12px;border-top:3px solid var(--ink)}
+.msg{max-width:92%;margin-bottom:20px;padding:12px 14px;border:2px solid var(--ink);border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;position:relative}
+.user{margin-left:auto;background:var(--lemon);border-bottom-right-radius:4px}
+.bot{border-bottom-left-radius:4px}
+.name{position:absolute;top:-13px;left:12px;background:var(--coral);color:#fff;font-size:12px;font-weight:800;padding:1px 10px;border-radius:99px}
+.tr{margin-top:8px;padding-top:8px;border-top:1px dashed #b9b5d6;font-size:14px}
+.tr b{display:block;font-size:12px}
+.say{font-size:13px;padding:2px 10px;margin-top:4px}
+form#send{display:flex;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+#text{flex:1;min-width:0;border:2px solid var(--ink);border-radius:99px;padding:10px 16px;font-size:16px}
+#go{background:var(--coral);color:#fff}
+dialog{margin:auto;width:min(92vw,420px);border:3px solid var(--ink);border-radius:20px;padding:18px}
+dialog label{display:block;margin:10px 0;font-size:13px;font-weight:700}
+dialog input{width:100%;border:2px solid var(--ink);border-radius:10px;padding:8px;font-size:16px;font-weight:400}
+.row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <p id="status">Memuat karakter…</p>
+    <button id="gear">⚙️</button>
+  </div>
+  <main id="chat" aria-live="polite"></main>
+  <form id="send">
+    <input id="text" placeholder="Ketik pesan…" autocomplete="off">
+    <button id="go">Kirim</button>
+  </form>
+</div>
+
+<dialog id="settings">
+  <h2>Pengaturan</h2>
+  <label>Gemini API Key<input id="key" type="password" autocomplete="off"></label>
+  <label>Nama model Gemini<input id="gmodel"></label>
+  <label>Bahasa tambahan<input id="extra"></label>
+  <label>URL model Live2D (.model3.json)<input id="l2d"></label>
+  <div class="row">
+    <button id="wipe">Hapus key</button>
+    <button id="close">Tutup</button>
+    <button id="save">Simpan</button>
+  </div>
+</dialog>
+
+<script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@6.5.10/dist/browser/pixi.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js"></script>
+<script>
+// Ganti dengan URL model Anda (atau isi lewat Pengaturan)
+const MODEL_URL = "[LINK_MODEL_ANDA]";
+const SAMPLE_URL = "https://cdn.jsdelivr.net/gh/guansss/pixi-live2d-display/test/assets/haru/haru_greeter_t03.model3.json";
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d = "") { try { return localStorage.getItem(k) || d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+const cfg = () => ({
+  key: store.get("gkey"),
+  model: store.get("gmodel", "gemini-3.5-flash-lite"),
+  extra: store.get("extra", "Spanyol, Korea, Mandarin"),
+  l2d: store.get("l2d", MODEL_URL.startsWith("[") ? SAMPLE_URL : MODEL_URL)
+});
+
+/* ---------- Live2D ---------- */
+let talking = false;
+async function initLive2D() {
+  try {
+    const stage = $("stage");
+    const app = new PIXI.Application({ resizeTo: stage, backgroundAlpha: 0, antialias: true,
+      autoDensity: true, resolution: Math.min(devicePixelRatio, 2) });
+    stage.prepend(app.view);
+    if (!window.Live2DCubismCore) throw new Error("Cubism Core tidak termuat");
+    if (!window.PIXI || !PIXI.live2d) throw new Error("Library PIXI/Live2D tidak termuat");
+    const load = url => PIXI.live2d.Live2DModel.from(url, { autoInteract: false });
+    let note = "", model;
+    try { model = await load(cfg().l2d); }
+    catch (e) {
+      if (cfg().l2d === SAMPLE_URL) throw e;
+      model = await load(SAMPLE_URL);
+      note = "Model Anda gagal dimuat, memakai model contoh: " + e.message;
+    }
+    app.stage.addChild(model);
+    const w = model.width, h = model.height;
+    const fit = () => {
+      app.resize();
+      const W = stage.clientWidth, H = stage.clientHeight;
+      model.scale.set(Math.min(W / w, H * 1.9 / h)); // tampil kepala sampai badan
+      model.anchor.set(0.5, 0);
+      model.position.set(W / 2, 4);
+    };
+    fit();
+    addEventListener("resize", fit);
+    const look = e => {
+      const r = app.view.getBoundingClientRect();
+      model.focus(e.clientX - r.left, e.clientY - r.top);
+    };
+    addEventListener("pointermove", look);
+    addEventListener("pointerdown", look);
+    // Lip sync: ditimpa setiap frame sebelum model digambar
+    let mouth = 0;
+    model.internalModel.on("beforeModelUpdate", () => {
+      const target = talking ? 0.2 + Math.abs(Math.sin(performance.now() / 90)) * 0.7 : 0;
+      mouth += (target - mouth) * 0.4;
+      model.internalModel.coreModel.setParameterValueById("ParamMouthOpenY", mouth);
+    });
+    $("status").textContent = note;
+  } catch (err) {
+    console.error(err);
+    $("status").textContent = "Karakter gagal dimuat: " + err.message;
+  }
+}
+
+/* ---------- Suara ---------- */
+function speak(text, lang) {
+  if (!window.speechSynthesis) return alert("Browser ini tidak mendukung suara.");
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  const voice = speechSynthesis.getVoices().find(v => v.lang.replace("_", "-").toLowerCase().startsWith(lang.slice(0, 2)));
+  if (voice) u.voice = voice;
+  u.pitch = 1.25;
+  u.onstart = () => talking = true;
+  u.onend = u.onerror = () => talking = false;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- Chat ---------- */
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+function sayButton(text, lang) {
+  const b = el("button", "say", "🔊 Dengar");
+  b.type = "button";
+  b.onclick = () => speak(text, lang);
+  return b;
+}
+function addMessage(who, text, translations = []) {
+  const box = el("div", "msg " + who);
+  if (who === "bot") box.append(el("span", "name", "Asisten"));
+  box.append(el("div", "", text));
+  if (who === "bot") box.append(sayButton(text, "id-ID"));
+  translations.forEach(t => {
+    const d = el("div", "tr");
+    d.append(el("b", "", t.bahasa), el("span", "", t.teks), el("br"), sayButton(t.teks, t.kode || "en-US"));
+    box.append(d);
+  });
+  $("chat").append(box);
+  box.scrollIntoView({ block: who === "bot" ? "start" : "end" });
+  return box;
+}
+
+const history = [];
+async function askGemini(message) {
+  const { key, model, extra } = cfg();
+  const system = `Kamu asisten anime yang ceria, ramah, dan sopan. Jawab dalam bahasa Indonesia, singkat, dengan sedikit ekspresi khas anime.
+Sertakan terjemahan jawabanmu ke: Jepang, Inggris, Prancis${extra ? ", " + extra : ""}.
+Balas HANYA JSON: {"jawaban":"...","terjemahan":[{"bahasa":"Jepang","kode":"ja-JP","teks":"..."}]} dengan "kode" berupa kode BCP-47.`;
+  const turn = { role: "user", parts: [{ text: message }] };
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [...history.slice(-12), turn],
+      generationConfig: { responseMimeType: "application/json" }
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error?.message || "HTTP " + res.status);
+  const raw = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("");
+  if (!raw) throw new Error("Jawaban kosong atau diblokir. Coba ubah pertanyaan.");
+  let out;
+  try { out = JSON.parse(raw); } catch { out = { jawaban: raw }; }
+  history.push(turn, { role: "model", parts: [{ text: out.jawaban }] });
+  return out;
+}
+
+$("send").onsubmit = async e => {
+  e.preventDefault();
+  const message = $("text").value.trim();
+  if (!message || $("go").disabled) return;
+  if (!cfg().key) return openSettings();
+  $("text").value = "";
+  addMessage("user", message);
+  const wait = el("div", "msg bot", "Sedang berpikir…");
+  $("chat").append(wait);
+  wait.scrollIntoView();
+  $("go").disabled = true;
+  try {
+    const out = await askGemini(message);
+    wait.remove();
+    addMessage("bot", out.jawaban, out.terjemahan || []);
+  } catch (err) {
+    wait.textContent = "Gagal: " + err.message;
+    $("text").value = message;
+  }
+  $("go").disabled = false;
+};
+
+/* ---------- Pengaturan ---------- */
+function openSettings() {
+  const c = cfg();
+  $("key").value = c.key; $("gmodel").value = c.model;
+  $("extra").value = c.extra; $("l2d").value = c.l2d;
+  $("settings").showModal();
+}
+$("gear").onclick = openSettings;
+$("gear").setAttribute("aria-label", "Pengaturan");
+$("close").onclick = () => $("settings").close();
+$("wipe").onclick = () => { try { localStorage.removeItem("gkey"); } catch {} $("key").value = ""; };
+$("save").onclick = () => {
+  const oldL2d = cfg().l2d;
+  store.set("gkey", $("key").value.trim());
+  store.set("gmodel", $("gmodel").value.trim());
+  store.set("extra", $("extra").value.trim());
+  store.set("l2d", $("l2d").value.trim());
+  $("settings").close();
+  if (cfg().l2d !== oldL2d) location.reload();
+};
+
+addMessage("bot", "Halo! Aku siap menemanimu. Isi API key lewat tombol ⚙️, lalu ayo ngobrol!");
+initLive2D();
+</script>
+</body>
+</html>
