@@ -1,0 +1,212 @@
+{
+  "schema": "evolink-live2d/v1",
+  "width": 1200,
+  "height": 1600,
+  "name": "Nyx",
+  "landmarks": {
+    "head": {
+      "x": 425,
+      "y": 243,
+      "w": 348,
+      "h": 428
+    },
+    "headCenter": {
+      "x": 599,
+      "y": 465.56
+    },
+    "face": {
+      "rx": 167.04,
+      "ry": 205.44
+    },
+    "headPivot": {
+      "x": 599,
+      "y": 636.76
+    },
+    "eyeL": {
+      "x": 451,
+      "y": 469,
+      "w": 112,
+      "h": 69
+    },
+    "eyeR": {
+      "x": 635,
+      "y": 469,
+      "w": 112,
+      "h": 69
+    },
+    "browL": {
+      "x": 469,
+      "y": 433,
+      "w": 90,
+      "h": 20
+    },
+    "browR": {
+      "x": 641,
+      "y": 433,
+      "w": 90,
+      "h": 20
+    },
+    "mouth": {
+      "x": 573,
+      "y": 600,
+      "w": 53,
+      "h": 17
+    },
+    "mouthOpen": {
+      "x": 560,
+      "y": 582,
+      "w": 80,
+      "h": 66
+    },
+    "neckY": 653.88,
+    "frontHair": {
+      "x": 312,
+      "y": 137,
+      "w": 575,
+      "h": 554
+    },
+    "backHair": {
+      "x": 157,
+      "y": 138,
+      "w": 885,
+      "h": 1122
+    }
+  },
+  "parts": [
+    {
+      "id": "back_hair",
+      "role": "back_hair",
+      "label": "后发底衬",
+      "z": 10,
+      "crop": {
+        "x": 157,
+        "y": 138,
+        "w": 885,
+        "h": 1122
+      },
+      "src": "parts/back_hair.png"
+    },
+    {
+      "id": "body",
+      "role": "body",
+      "label": "躯干与服装",
+      "z": 20,
+      "crop": {
+        "x": 128,
+        "y": 593,
+        "w": 942,
+        "h": 1007
+      },
+      "src": "parts/body.png"
+    },
+    {
+      "id": "head_base",
+      "role": "head_base",
+      "label": "脸部底模",
+      "z": 30,
+      "crop": {
+        "x": 425,
+        "y": 243,
+        "w": 348,
+        "h": 428
+      },
+      "src": "parts/head_base.png"
+    },
+    {
+      "id": "eye_white",
+      "role": "eye_white",
+      "label": "眼白与睫毛",
+      "z": 40,
+      "crop": {
+        "x": 451,
+        "y": 469,
+        "w": 296,
+        "h": 69
+      },
+      "src": "parts/eye_white.png"
+    },
+    {
+      "id": "iris",
+      "role": "iris",
+      "label": "虹膜与高光",
+      "z": 41,
+      "crop": {
+        "x": 494,
+        "y": 477,
+        "w": 211,
+        "h": 56
+      },
+      "src": "parts/iris.png"
+    },
+    {
+      "id": "eyes_closed",
+      "role": "eyes_closed",
+      "label": "闭眼贴片",
+      "z": 42,
+      "crop": {
+        "x": 464,
+        "y": 459,
+        "w": 270,
+        "h": 90
+      },
+      "src": "parts/eyes_closed.png"
+    },
+    {
+      "id": "brows",
+      "role": "brows",
+      "label": "眉毛（眉透刘海）",
+      "z": 45,
+      "crop": {
+        "x": 469,
+        "y": 433,
+        "w": 262,
+        "h": 20
+      },
+      "src": "parts/brows.png"
+    },
+    {
+      "id": "mouth_closed",
+      "role": "mouth_closed",
+      "label": "闭口唇线",
+      "z": 50,
+      "crop": {
+        "x": 573,
+        "y": 600,
+        "w": 53,
+        "h": 17
+      },
+      "src": "parts/mouth_closed.png"
+    },
+    {
+      "id": "mouth_open",
+      "role": "mouth_open",
+      "label": "张口口腔",
+      "z": 51,
+      "crop": {
+        "x": 560,
+        "y": 582,
+        "w": 80,
+        "h": 66
+      },
+      "src": "parts/mouth_open.png"
+    },
+    {
+      "id": "front_hair",
+      "role": "front_hair",
+      "label": "前发与头饰",
+      "z": 60,
+      "crop": {
+        "x": 312,
+        "y": 137,
+        "w": 575,
+        "h": 554
+      },
+      "src": "parts/front_hair.png"
+    }
+  ],
+  "tuning": {
+    "headTurn": 1,
+    "hairSwing": 1,
+    "breath": 1
+  }
+}
